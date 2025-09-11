@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat Application - Bak Bak</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+    <style>
+        body {
+          font-family: 'Segoe UI', sans-serif;
+          background: #ece5dd;
+          transition: background 0.3s, color 0.3s;
+          margin: 0;
+          padding-top: 60px;
+        }
+
+        /* Navbar */
+        .navbar-custom {
+          background: #128c7e;
+          padding: 10px 20px;
+          box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+          position: fixed;
+          top: 0;
+          width: 100%;
+          display: flex;
+          justify-content: space-between;
+          z-index: 1000;
+        }
+        .navbar-custom a {
+          color: #fff !important;
+          font-weight: 600;
+        }
+        .nav-actions button {
+          background: none;
+          border: none;
+          color: #fff;
+          font-size: 1.3rem;
+          cursor: pointer;
+          transition: transform 0.2s;
+        }
+        .nav-actions button:hover {
+          transform: scale(1.2);
+        }
+
+        /* Chat container */
+        .chat-container {
+          background: #fff;
+          border-radius: 12px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          overflow: hidden;
+        }
+
+        .users-list {
+          background: #f0f2f5;
+          border-right: 1px solid #ddd;
+          color: #000;
+        }
+
+        .users-list h4 {
+          color: #128c7e;
+          font-weight: 600;
+        }
+
+        .chat-messages {
+          background: #efeae2;
+          overflow-y: auto;
+          border-radius: 8px;
+        }
+
+        .message {
+          margin-bottom: 10px;
+          padding: 10px 15px;
+          border-radius: 12px;
+          max-width: 60%;
+          word-wrap: break-word;
+          display: block;
+          white-space: pre-wrap;
+        }
+        .message.sender {
+          background: #dcf8c6;
+          color: #000;
+          align-self: flex-end;
+          margin-left: auto;
+        }
+        .message.receiver {
+          background: #fff;
+          border: 1px solid #ddd;
+          color: #000;
+          align-self: flex-start;
+          margin-right: auto;
+        }
+
+        .user-item {
+          cursor: pointer;
+          padding: 8px 10px;
+          border-radius: 8px;
+          transition: background 0.3s;
+        }
+        .user-item:hover {
+          background: #d9fdd3;
+        }
+        .user-item.active {
+          background: #128c7e !important;
+          color: #fff !important;
+        }
+
+        .btn-primary {
+          background-color: #128c7e;
+          border: none;
+          border-radius: 8px;
+          padding: 6px 16px;
+        }
+        .btn-primary:hover {
+          background-color: #075e54;
+        }
+
+        /* Dark mode */
+        body.dark-mode {
+          background: #121212;
+          color: #e0e0e0;
+        }
+        body.dark-mode .navbar-custom {
+          background: #1f2c34;
+        }
+        body.dark-mode .chat-container {
+          background: #1f2c34;
+          color: #fff;
+        }
+        body.dark-mode .users-list {
+          background: #2a3942;
+          color: #fff;
+        }
+        body.dark-mode .chat-messages {
+          background: #0d1418;
+        }
+        body.dark-mode .message.sender {
+          background: #056162;
+          color: #fff;
+        }
+        body.dark-mode .message.receiver {
+          background: #2a3942;
+          color: #e0e0e0;
+        }
+        body.dark-mode .btn-primary {
+          background: #056162;
+        }
+        body.dark-mode .btn-primary:hover {
+          background: #128c7e;
+        }
+    </style>
+</head>
+<body>
+
+
+
+<nav class="navbar navbar-custom">
+    <a class="navbar-brand" href="#">Bak Bak</a>
+    <div class="fw-bold" style="font-size: 16px , color : white">
+        Logged in as:
+        <span id="connected-user-fullname"></span>
+    </div>
+    <div class="nav-actions">
+        <button id="theme-toggle" title="Toggle Dark/Light"><i class="fas fa-moon"></i></button>
+        <a href="/logout" id="logout" title="Logout"><i class="fas fa-right-from-bracket ms-3"></i></a>
+    </div>
+</nav>
+
+<div class="container-fluid vh-100 d-flex justify-content-center align-items-center">
+    <div class="row w-75 chat-container" style="height: 550px;">
+        <!-- Users List -->
+        <div class="col-3 users-list d-flex flex-column justify-content-between p-3">
+            <div>
+                <h4>Online Users</h4>
+                <ul id="connectedUsers" class="list-unstyled overflow-auto" style="max-height: 480px;"></ul>
+            </div>
+
+        </div>
+
+        <!-- Chat Area -->
+        <div class="col-9 d-flex flex-column p-3">
+            <div id="chat-messages" class="chat-messages flex-grow-1 mb-3 p-3"></div>
+            <form id="messageForm" name="messageForm" class="d-flex" style="display: none;">
+                <input type="text" id="message" class="form-control me-2" placeholder="Type your message..." autocomplete="off">
+                <button type="submit" class="btn btn-primary">Send</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.1.4/sockjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const logoutLink = document.getElementById("logout");
+        logoutLink.addEventListener("click", function (event) {
+            if (!confirm("Are you sure you want to logout?")) {
+                event.preventDefault(); // stop navigation if Cancel
+            }
+        });
+    });
+    const messageForm = document.querySelector('#messageForm');
+    const messageInput = document.querySelector('#message');
+    const chatArea = document.querySelector('#chat-messages');
+    const logout = document.querySelector('#logout');
+    let selectedUserId = null;
+    let stompClient = null;
+    const username = '[[${username}]]';
+
+    const notificationState = {};
+
+    function connect(event) {
+        const socket = new SockJS('/ws');
+        stompClient = Stomp.over(socket);
+        stompClient.connect({}, onConnected);
+        if (event) event.preventDefault();
+    }
+
+    function onConnected() {
+        stompClient.subscribe(`/user/${username}/queue/messages`, onMessageReceived);
+        stompClient.subscribe(`/user/public`, onMessageReceived);
+        stompClient.send("/app/user.addUser", {}, JSON.stringify({ username: username, status: 'ONLINE' }));
+        document.querySelector('#connected-user-fullname').textContent = username;
+        findAndDisplayConnectedUsers();
+    }
+
+    async function findAndDisplayConnectedUsers() {
+        const connectedUsersResponse = await fetch('/users');
+        let connectedUsers = await connectedUsersResponse.json();
+        connectedUsers = connectedUsers.filter(user => user.username !== username);
+        const connectedUsersList = document.getElementById('connectedUsers');
+        connectedUsersList.innerHTML = '';
+        connectedUsers.forEach(user => appendUserElement(user, connectedUsersList));
+    }
+
+
+    function appendUserElement(user, connectedUsersList) {
+        const listItem = document.createElement('li');
+        listItem.classList.add('user-item', 'd-flex', 'align-items-center', 'p-2', 'mb-2');
+        listItem.id = user.username;
+        const badgeVisible = notificationState[user.username] ? 'inline-block' : 'none';
+
+        listItem.innerHTML = `
+            <img src="https://png.pngtree.com/png-clipart/20240603/original/pngtree-cat-logo-design-png-image_15240244.png" alt="${user.username}" class="rounded-circle me-2" width="40" height="40">
+            <span class="fw-bold">${user.username}</span>
+            <span class="badge bg-danger ms-auto" id="notify-${user.username}" style="display: ${badgeVisible};">New</span>
+        `;
+
+        listItem.addEventListener('click', userItemClick);
+        connectedUsersList.appendChild(listItem);
+    }
+
+    function userItemClick(event) {
+        document.querySelectorAll('.user-item').forEach(item => item.classList.remove('active'));
+        const clickedUser = event.currentTarget;
+        clickedUser.classList.add('active');
+        messageForm.style.display = 'flex';
+        selectedUserId = clickedUser.id;
+        const notificationBadge = document.getElementById(`notify-${selectedUserId}`);
+        if (notificationBadge) notificationBadge.style.display = 'none';
+        delete notificationState[selectedUserId];
+        fetchAndDisplayUserChat();
+    }
+
+    async function fetchAndDisplayUserChat() {
+        const userChatResponse = await fetch(`/messages/${username}/${selectedUserId}`);
+        const userChat = await userChatResponse.json();
+        chatArea.innerHTML = '';
+        userChat.forEach(chat => displayMessage(chat.senderId, chat.content));
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function displayMessage(senderId, content) {
+        const messageContainer = document.createElement('div');
+        messageContainer.classList.add('message');
+        if (senderId === username) {
+            messageContainer.classList.add('sender');
+        } else {
+            messageContainer.classList.add('receiver');
+        }
+        messageContainer.textContent = content;
+        chatArea.appendChild(messageContainer);
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+
+    function sendMessage(event) {
+        event.preventDefault();
+        const messageContent = messageInput.value.trim();
+        if (messageContent && stompClient) {
+            const chatMessage = {
+                senderId: username,
+                receiverId: selectedUserId,
+                content: messageContent,
+                timestamp: new Date()
+            };
+            stompClient.send("/app/chat", {}, JSON.stringify(chatMessage));
+            displayMessage(username, messageContent);
+            messageInput.value = '';
+            chatArea.scrollTop = chatArea.scrollHeight;
+        }
+    }
+
+    function onMessageReceived(payload) {
+        const message = JSON.parse(payload.body);
+        notificationState[message.senderId] = true;
+        findAndDisplayConnectedUsers().then(() => {
+            Object.keys(notificationState).forEach(userId => {
+                if (notificationState[userId]) {
+                    const notificationBadge = document.getElementById(`notify-${userId}`);
+                    if (notificationBadge) notificationBadge.style.display = 'inline-block';
+                }
+            });
+        });
+        if (selectedUserId && selectedUserId === message.senderId) {
+            displayMessage(message.senderId, message.content);
+            delete notificationState[message.senderId];
+        }
+    }
+
+    function onLogout() {
+        stompClient.send("/app/user.disconnectUser", {}, JSON.stringify({ username: username, status: 'OFFLINE' }));
+        window.location.reload();
+    }
+
+    messageForm.addEventListener('submit', sendMessage);
+    logout.addEventListener('click', onLogout);
+    connect();
+
+
+    const toggleBtn = document.getElementById('theme-toggle');
+    const body = document.body;
+    if (localStorage.getItem('theme') === 'dark') {
+        body.classList.add('dark-mode');
+        toggleBtn.innerHTML = '<i class="fas fa-sun"></i>';
+    }
+    toggleBtn.addEventListener('click', () => {
+        body.classList.toggle('dark-mode');
+        if (body.classList.contains('dark-mode')) {
+            localStorage.setItem('theme', 'dark');
+            toggleBtn.innerHTML = '<i class="fas fa-sun"></i>';
+        } else {
+            localStorage.setItem('theme', 'light');
+            toggleBtn.innerHTML = '<i class="fas fa-moon"></i>';
+        }
+    });
+</script>
+</body>
+</html>
