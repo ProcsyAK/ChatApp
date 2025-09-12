@@ -4,31 +4,19 @@ services:
     env: docker
     plan: free
     buildCommand: ./mvnw clean package -DskipTests
-    startCommand: java -jar target/mychatapp-0.0.1-SNAPSHOT.jar
+    autoDeploy: true
     envVars:
       - key: SPRING_DATASOURCE_URL
         fromService:
-          type: mysql
+          type: database
           name: mychatdb
           property: connectionString
-      - key: SPRING_DATASOURCE_USERNAME
-        fromService:
-          type: mysql
-          name: mychatdb
-          property: user
-      - key: SPRING_DATASOURCE_PASSWORD
-        fromService:
-          type: mysql
-          name: mychatdb
-          property: password
       - key: SPRING_JPA_HIBERNATE_DDL_AUTO
         value: update
       - key: PORT
         value: 8080
-    autoDeploy: true
 
 databases:
   - name: mychatdb
     databaseName: mychatapp
-    user: root
     plan: free
