@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: mychatapp
+    env: docker
+    plan: free
+    buildCommand: ./mvnw clean package -DskipTests
+    startCommand: java -jar target/mychatapp-0.0.1-SNAPSHOT.jar
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:mysql://mychatdb:3306/mychatapp?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      - key: SPRING_DATASOURCE_USERNAME
+        value: root
+      - key: SPRING_DATASOURCE_PASSWORD
+        value: root
+      - key: SPRING_JPA_HIBERNATE_DDL_AUTO
+        value: update
+      - key: PORT
+        value: 8080
+    autoDeploy: true
+
+  - type: pserv
+    name: mychatdb
+    env: docker
+    plan: free
+    dockerImage: mysql:8.0
+    envVars:
+      - key: MYSQL_DATABASE
+        value: mychatapp
+      - key: MYSQL_ROOT_PASSWORD
+        value: root
+    disk:
+      name: mychatdb-disk
+      mountPath: /var/lib/mysql
+      sizeGB: 1
